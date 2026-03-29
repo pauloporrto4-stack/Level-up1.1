@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Level Up Online - Paulo Costa</title>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+    
+    <style>
+        :root { --p: #1a237e; --s: #00e5ff; --bg: #f4f7f6; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; }
+        nav { background: var(--p); padding: 1rem; display: none; justify-content: center; gap: 10px; flex-wrap: wrap; }
+        nav button { background: rgba(255,255,255,0.1); border: 1px solid white; color: white; padding: 10px; cursor: pointer; border-radius: 5px; }
+        .container { max-width: 800px; margin: 2rem auto; padding: 20px; background: white; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .tab-content { display: none; }
+        .active { display: block; }
+        input, select { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+        .btn-main { background: var(--p); color: white; border: none; padding: 15px; width: 100%; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+        .badge { padding: 5px 10px; border-radius: 15px; font-size: 0.8rem; font-weight: bold; }
+        .critico { background: #fdecea; color: #d32f2f; }
+        .regular { background: #fff4e5; color: #ed6c02; }
+        .bom { background: #e8f4fd; color: #0288d1; }
+        .excelente { background: #edf7ed; color: #2e7d32; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen" style="text-align:center; padding-top:100px;">
+    <div style="max-width:350px; margin:auto; background:white; padding:30px; border-radius:15px; box-shadow: 0 10px 20px rgba(0,0,0,0.1);">
+        <h2>Level Up</h2>
+        <input type="text" id="user-input" placeholder="Usuário">
+        <input type="password" id="pass-input" placeholder="Senha">
+        <button class="btn-main" onclick="autenticar()">Entrar</button>
+    </div>
+</div>
+
+<nav id="nav-main">
+    </nav>
+
+<div class="container" id="main-container" style="display:none;">
+    <div id="tab-cad" class="tab-content">
+        <h3>Cadastrar Aluno (Exclusivo Paulo Costa)</h3>
+        <input type="text" id="new-nome" placeholder="Nome do Aluno">
+        <input type="text" id="new-user" placeholder="Login do Aluno">
+        <input type="text" id="new-pass" placeholder="Senha do Aluno">
+        <select id="new-serie">
+            <option>6º Ano</option><option>7º Ano</option><option>8º Ano</option>
+            <option>9º Ano</option><option>1º Médio</option><option>2º Médio</option><option>3º Médio</option>
+        </select>
+        <button class="btn-main" onclick="salvarAluno()">Cadastrar Aluno</button>
+    </div>
+
+    <div id="tab-lan" class="tab-content">
+        <h3>Enviar Atividade</h3>
+        <select id="sel-aluno"></select>
+        <input type="text" id="ativ-nome" placeholder="Título da Atividade">
+        <input type="number" id="v-ac" placeholder="Acertos">
+        <input type="number" id="v-er" placeholder="Erros">
+        <button class="btn-main" onclick="enviarAtividade()">Enviar Resultado</button>
+    </div>
+
+    <div id="tab-dash" class="tab-content">
+        <h3 id="dash-title">Resultados</h3>
+        <table id="table-data">
+            <thead><tr id="table-head"></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // Configurações do Firebase (COLE AS SUAS AQUI)
+    const firebaseConfig = {
+        apiKey: "SUA_API_KEY",
+        authDomain: "SEU_PROJETO.firebaseapp.com",
+        databaseURL: "https://SEU_PROJETO-default-rtdb.firebaseio.com",
+        projectId: "SEU_PROJETO",
+        storageBucket: "SEU_PROJETO.appspot.com",
+        messagingSenderId: "ID",
+        appId: "APP_ID"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const PROF_USER = "Paulo Costa";
+    const PROF_PASS = "03904452584";
+    let currentUser = null;
+
+    function autenticar() {
+        const u = document.getElementById('user-input').value;
+        const p = document.getElementById('pass-input').value;
+
+        if(u === PROF_USER && p === PROF_PASS) {
+            currentUser = { role: 'PROF', nome: 'Paulo Costa' };
+            iniciarApp();
+        } else {
+            db.ref('alunos').once('value', snapshot => {
+                let alunoEncontrado = null;
+                snapshot.forEach(child => {
+                    if(child.val().user === u && child.val().pass === p) alunoEncontrado = child.val();
+                });
+                
+                if(alunoEncontrado) {
+                    currentUser = { role: 'ALUNO', ...alunoEncontrado };
+                    iniciarApp();
+                } else { alert("Acesso inválido!"); }
+            });
+        }
+    }
+
+    function iniciarApp() {
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('main-container').style.display = 'block';
+        const nav = document.getElementById('nav-main');
+        nav.style.display = 'flex';
+
+        if(currentUser.role === 'PROF') {
+            nav.innerHTML = `
+                <button onclick="showTab('tab-cad')">Cadastrar</button>
+                <button onclick="showTab('tab-lan')">Lançar Ativ.</button>
+                <button onclick="showTab('tab-dash')">Desempenho Geral</button>
+                <button onclick="location.reload()">Sair</button>
+            `;
+            carregarAlunosParaSelect();
+            showTab('tab-cad');
+        } else {
+            nav.innerHTML = `<span>Olá, ${currentUser.nome}</span> <button onclick="location.reload()">Sair</button>`;
+            showTab('tab-dash');
+        }
+    }
+
+    function showTab(id) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        if(id === 'tab-dash') carregarDadosTabela();
+    }
+
+    // --- FUNÇÕES DO PROFESSOR ---
+    function salvarAluno() {
+        const aluno = {
+            nome: document.getElementById('new-nome').value,
+            user: document.getElementById('new-user').value,
+            pass: document.getElementById('new-pass').value,
+            serie: document.getElementById('new-serie').value
+        };
+        db.ref('alunos').push(aluno);
+        alert("Aluno salvo na nuvem!");
+    }
+
+    function carregarAlunosParaSelect() {
+        db.ref('alunos').on('value', snapshot => {
+            let options = '<option value="">Selecione o Aluno</option>';
+            snapshot.forEach(child => {
+                const a = child.val();
+                options += `<option value="${a.user}">${a.nome} (${a.serie})</option>`;
+            });
+            document.getElementById('sel-aluno').innerHTML = options;
+        });
+    }
+
+    function enviarAtividade() {
+        const nota = {
+            user: document.getElementById('sel-aluno').value,
+            ativ: document.getElementById('ativ-nome').value,
+            ac: parseInt(document.getElementById('v-ac').value),
+            er: parseInt(document.getElementById('v-er').value),
+            perc: (parseInt(document.getElementById('v-ac').value) / (parseInt(document.getElementById('v-ac').value) + parseInt(document.getElementById('v-er').value)) * 100)
+        };
+        db.ref('notas').push(nota);
+        alert("Nota enviada!");
+    }
+
+    // --- FUNÇÕES DE VISUALIZAÇÃO ---
+    function getNivel(p) {
+        if(p <= 40) return '<span class="badge critico">CRÍTICO</span>';
+        if(p <= 60) return '<span class="badge regular">REGULAR</span>';
+        if(p <= 85) return '<span class="badge bom">BOM</span>';
+        return '<span class="badge excelente">EXCELENTE</span>';
+    }
+
+    function carregarDadosTabela() {
+        const head = document.getElementById('table-head');
+        const tbody = document.querySelector('#table-data tbody');
+        
+        if(currentUser.role === 'PROF') {
+            head.innerHTML = '<th>Aluno</th><th>Ativ.</th><th>%</th><th>Nível</th>';
+            db.ref('notas').on('value', snapshot => {
+                let html = '';
+                snapshot.forEach(child => {
+                    const n = child.val();
+                    html += `<tr><td>${n.user}</td><td>${n.ativ}</td><td>${n.perc.toFixed(0)}%</td><td>${getNivel(n.perc)}</td></tr>`;
+                });
+                tbody.innerHTML = html;
+            });
+        } else {
+            head.innerHTML = '<th>Ativ.</th><th>Acertos</th><th>Erros</th><th>Nível</th>';
+            db.ref('notas').orderByChild('user').equalTo(currentUser.user).on('value', snapshot => {
+                let html = '';
+                snapshot.forEach(child => {
+                    const n = child.val();
+                    html += `<tr><td>${n.ativ}</td><td>${n.ac}</td><td>${n.er}</td><td>${getNivel(n.perc)}</td></tr>`;
+                });
+                tbody.innerHTML = html;
+            });
+        }
+    }
+</script>
+</body>
+</html>
